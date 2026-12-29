@@ -3,7 +3,7 @@
 //! its neighbours with the residual coded in a context an MA tree picks.
 //!
 //! A frame's modular streams — the image's global part, its LF groups and
-//! groups, and (for VarDCT) the LF coefficients, the block metadata and
+//! groups, and (for `VarDCT`) the LF coefficients, the block metadata and
 //! custom quantisation tables — share one global tree and its histograms,
 //! or each has a local tree of its own.
 
@@ -303,7 +303,7 @@ fn route(
                 if let Ok(o) = i32::try_from(f) {
                     *offset = o;
                 }
-            } else if m > 1 && m <= u64::from(u32::MAX) {
+            } else if m > 1 && u32::try_from(m).is_ok() {
                 let mut o = f.rem_euclid(m as i64);
                 if o > (m as i64) / 2 {
                     o -= m as i64;
@@ -356,12 +356,8 @@ impl CodedTree {
 }
 
 fn code_tree(tree: Tree, entropy: &EntropyOptions) -> (EntropyCode, Vec<Token>, Tree) {
-    let (code, mut streams) = EntropyCode::build(
-        TREE_CONTEXTS,
-        vec![Stream::new(tree.tokens())],
-        entropy,
-        true,
-    );
+    let (code, mut streams) =
+        EntropyCode::build(TREE_CONTEXTS, &[Stream::new(tree.tokens())], entropy, true);
     (code, streams.remove(0), tree)
 }
 
@@ -408,7 +404,7 @@ impl ModularCoded {
                 })
                 .collect();
             let (data_code, toks) =
-                EntropyCode::build(tree.num_leaves(), token_streams, &options.entropy, true);
+                EntropyCode::build(tree.num_leaves(), &token_streams, &options.entropy, true);
             global_tokens = toks;
             let (tree_code, tree_tokens, tree) = code_tree(tree, &options.entropy);
             global = Some(CodedTree {
@@ -454,7 +450,7 @@ impl ModularCoded {
                 let routed = route(&mut tree, &one, options.weighted);
                 let (data_code, mut toks) = EntropyCode::build(
                     tree.num_leaves(),
-                    vec![Stream {
+                    &[Stream {
                         tokens: tokens(&tree, &routed[0]),
                         width: st.channels.iter().map(|c| c.width).max().unwrap_or(0) as u32,
                     }],
@@ -482,7 +478,7 @@ impl ModularCoded {
         }
     }
 
-    /// The global tree, as LfGlobal sends it: a flag, the tree and the data
+    /// The global tree, as `LfGlobal` sends it: a flag, the tree and the data
     /// histograms.
     pub(crate) fn write_global_tree(&self, w: &mut BitWriter) {
         match &self.global {
@@ -664,8 +660,8 @@ pub(crate) fn quantize_residuals(channels: &mut [Channel], base: f32) {
             .round()
             .max(1.0) as i64;
         if q > 1 {
-            for v in c.samples.iter_mut() {
-                let r = (*v as f64 / q as f64).round() as i64 * q;
+            for v in &mut c.samples {
+                let r = (f64::from(*v) / q as f64).round() as i64 * q;
                 *v = r.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32;
             }
         }

@@ -54,7 +54,7 @@ impl HybridUint {
                 bits: 0,
             };
         }
-        let n = 31 - value.leading_zeros();
+        let n = value.ilog2();
         let m = (value >> (n - self.msb_in_token)) & ((1 << self.msb_in_token) - 1);
         let low = value & ((1 << self.lsb_in_token) - 1);
         let in_token = self.msb_in_token + self.lsb_in_token;
@@ -119,7 +119,7 @@ mod tests {
         let low = s.token & ((1 << c.lsb_in_token) - 1);
         let nolow = s.token >> c.lsb_in_token;
         let hi = (nolow & ((1 << c.msb_in_token) - 1)) | (1 << c.msb_in_token);
-        (((((hi as u64) << nbits) | s.bits as u64) << c.lsb_in_token) | low as u64) as u32
+        ((((u64::from(hi) << nbits) | u64::from(s.bits)) << c.lsb_in_token) | u64::from(low)) as u32
     }
 
     #[test]

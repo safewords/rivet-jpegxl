@@ -99,6 +99,11 @@ const MAX_DIMENSION: u32 = 1 << 30;
 /// assert_eq!(image.pixels, jpegxl::Pixels::U8(pixels));
 /// # Ok::<(), jpegxl::Error>(())
 /// ```
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] if a side is 0 or above 2^30, or the sample count
+/// does not match the size and channels.
 pub fn encode_lossless(
     width: u32,
     height: u32,
@@ -115,6 +120,12 @@ pub fn encode_lossless(
 }
 
 /// [`encode_lossless`], with the entropy coder's options.
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] if a side is 0 or above 2^30, or the sample count
+/// does not match the size and channels, or the options hold a value the
+/// format does not allow.
 pub fn encode_lossless_with(
     width: u32,
     height: u32,
@@ -167,7 +178,7 @@ pub fn encode_lossless_with(
     encoder.finish()
 }
 
-/// Encode a picture lossily (VarDCT, XYB) at `distance` (1.0: about
+/// Encode a picture lossily (`VarDCT`, XYB) at `distance` (1.0: about
 /// visually lossless; lower is better). The samples are sRGB (gray: the
 /// sRGB curve); an alpha channel is kept exactly.
 ///
@@ -177,6 +188,11 @@ pub fn encode_lossless_with(
 /// assert_eq!(jpegxl::probe(&jxl)?.width, 32);
 /// # Ok::<(), jpegxl::Error>(())
 /// ```
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] if a side is 0 or above 2^30, or the sample count
+/// does not match the size and channels, or `distance` is out of range.
 pub fn encode_lossy(
     width: u32,
     height: u32,
@@ -196,7 +212,13 @@ pub fn encode_lossy(
     )
 }
 
-/// [`encode_lossy`] with every VarDCT option.
+/// [`encode_lossy`] with every `VarDCT` option.
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] if a side is 0 or above 2^30, or the sample count
+/// does not match the size and channels, or the options hold a value the
+/// format does not allow.
 pub fn encode_lossy_with(
     width: u32,
     height: u32,

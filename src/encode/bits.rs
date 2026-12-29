@@ -87,7 +87,7 @@ impl BitWriter {
             return;
         }
         self.bit(true);
-        let nbits = 15 - value.leading_zeros();
+        let nbits = value.ilog2();
         self.write(4, nbits);
         self.write(nbits, u32::from(value) - (1 << nbits));
     }

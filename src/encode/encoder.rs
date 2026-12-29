@@ -46,13 +46,13 @@ pub struct FrameOptions {
     pub passes: Passes,
     /// Groups of `128 << group_size_shift` pixels (modular frames).
     pub group_size_shift: u32,
-    /// Take the LF from the preceding LF frame (VarDCT).
+    /// Take the LF from the preceding LF frame (`VarDCT`).
     pub use_lf_frame: bool,
     /// The sections' order in the file (none: the natural order).
     pub section_order: Option<Vec<usize>>,
     /// Patches, splines and noise.
     pub features: Features,
-    /// Leave out adaptive LF smoothing (VarDCT).
+    /// Leave out adaptive LF smoothing (`VarDCT`).
     pub skip_adaptive_lf_smoothing: bool,
 }
 
@@ -105,6 +105,7 @@ pub struct ModularFrame {
 }
 
 impl ModularFrame {
+    #[must_use]
     pub fn new(color: Vec<Vec<i32>>, extra: Vec<Vec<i32>>) -> Self {
         ModularFrame {
             color,
@@ -147,6 +148,10 @@ struct CodedFrame {
 }
 
 impl Encoder {
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the header holds a value the format does
+    /// not allow.
     pub fn new(info: ImageInfo) -> Result<Self> {
         info.check()?;
         Ok(Encoder {
@@ -156,11 +161,16 @@ impl Encoder {
         })
     }
 
+    #[must_use]
     pub fn info(&self) -> &ImageInfo {
         &self.info
     }
 
     /// The preview frame (the header must declare a preview).
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the header declares no preview.
     pub fn set_preview(&mut self, frame: Frame) -> Result<()> {
         if self.info.preview.is_none() {
             return Err(Error::InvalidInput("no preview declared".into()));
@@ -175,8 +185,13 @@ impl Encoder {
 
     /// The coded (width, height) of each channel of a frame with `options`:
     /// the colour channels, then the extra channels.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if the options hold a value the format does
+    /// not allow.
     pub fn channel_sizes(&self, options: &FrameOptions) -> Result<Vec<(usize, usize)>> {
-        let header = self.frame_header(options, &self.info, true, None)?;
+        let header = Self::frame_header(options, &self.info, true, None)?;
         Ok(channel_shapes(&header, &self.info)
             .into_iter()
             .map(|(w, h, _)| (w, h))
@@ -184,7 +199,6 @@ impl Encoder {
     }
 
     fn frame_header(
-        &self,
         o: &FrameOptions,
         info: &ImageInfo,
         is_last: bool,
@@ -245,6 +259,12 @@ impl Encoder {
     }
 
     /// The codestream.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::InvalidInput`] if there is no frame, the declared preview is
+    /// missing, the last frame is not marked last, or a frame's options or
+    /// samples do not fit the header or the format.
     pub fn finish(&self) -> Result<Vec<u8>> {
         if self.frames.is_empty() {
             return Err(Error::InvalidInput("no frames".into()));
@@ -260,15 +280,20 @@ impl Encoder {
             let mut info = self.info.clone();
             info.width = pw;
             info.height = ph;
-            let header = self.frame_header(&p.options, &info, true, Some(&p.content))?;
-            coded.push(self.code_frame(p, header, info, &mut sixteen_bit)?);
+            let header = Self::frame_header(&p.options, &info, true, Some(&p.content))?;
+            coded.push(Self::code_frame(p, header, info, &mut sixteen_bit)?);
         }
         let n = self.frames.len();
         for (i, f) in self.frames.iter().enumerate() {
-            let header = self.frame_header(&f.options, &self.info, i + 1 == n, Some(&f.content))?;
-            coded.push(self.code_frame(f, header, self.info.clone(), &mut sixteen_bit)?);
+            let header = Self::frame_header(&f.options, &self.info, i + 1 == n, Some(&f.content))?;
+            coded.push(Self::code_frame(
+                f,
+                header,
+                self.info.clone(),
+                &mut sixteen_bit,
+            )?);
         }
-        if !coded.last().unwrap().header.is_last {
+        if coded.last().is_none_or(|f| !f.header.is_last) {
             return Err(Error::InvalidInput(
                 "the last frame must be marked last".into(),
             ));
@@ -278,11 +303,7 @@ impl Encoder {
         self.info.write(&mut out, sixteen_bit)?;
         for f in coded {
             f.header.write(&mut out, &f.info)?;
-            let sections: Vec<Vec<u8>> = if f.sections.len() == 1 {
-                vec![f.sections.into_iter().next().unwrap().finish()]
-            } else {
-                f.sections.into_iter().map(BitWriter::finish).collect()
-            };
+            let sections: Vec<Vec<u8>> = f.sections.into_iter().map(BitWriter::finish).collect();
             let sizes: Vec<usize> = sections.iter().map(Vec::len).collect();
             write_toc(&mut out, &sizes, f.order.as_deref())?;
             match &f.order {
@@ -302,7 +323,6 @@ impl Encoder {
     }
 
     fn code_frame(
-        &self,
         frame: &Frame,
         header: FrameHeader,
         info: ImageInfo,
@@ -432,7 +452,7 @@ fn code_modular(
                     .map_err(|e| Error::InvalidInput(format!("a group transform: {e}")))?;
             }
             *sixteen_bit &= modular::fits_i16(&stream.channels);
-            stream.transforms = m.group_transforms.clone();
+            stream.transforms.clone_from(&m.group_transforms);
         }
     }
     let has_channels = !shapes.is_empty();
@@ -491,6 +511,7 @@ fn code_modular(
 }
 
 /// An f32 as the bit pattern of a float sample format.
+#[must_use]
 pub fn float_to_format_bits(v: f32, bits: u32, exponent_bits: u32) -> Option<i32> {
     if bits == 32 && exponent_bits == 8 {
         return Some(v.to_bits() as i32);
@@ -531,6 +552,7 @@ pub fn float_to_format_bits(v: f32, bits: u32, exponent_bits: u32) -> Option<i32
 /// Helpers for frame options.
 impl FrameOptions {
     /// A frame for an animation: shown for `duration` ticks.
+    #[must_use]
     pub fn animation_frame(duration: u32) -> Self {
         FrameOptions {
             duration,

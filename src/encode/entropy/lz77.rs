@@ -42,7 +42,7 @@ pub(super) fn distance_symbol(distance: usize, width: u32) -> u32 {
     if width == 0 {
         return distance as u32 - 1;
     }
-    let w = width as i64;
+    let w = i64::from(width);
     for (i, &(dx, dy)) in SPECIAL_DISTANCES.iter().enumerate() {
         if i64::from(dy) * w + i64::from(dx) == distance as i64 {
             return i as u32;
@@ -61,13 +61,13 @@ pub(super) fn apply(
     min_length: u32,
     distance_context: u32,
 ) -> Vec<Token> {
+    const HASH_BITS: u32 = 16;
+    const CHAIN: usize = 32;
     let n = tokens.len();
     let mut out = Vec::with_capacity(n);
     let min_len = min_length as usize;
     let value = |i: usize| tokens[i].value;
 
-    const HASH_BITS: u32 = 16;
-    const CHAIN: usize = 32;
     let hash = |i: usize| -> usize {
         let mut h = 0u64;
         for k in 0..min_len.min(4) {
@@ -162,7 +162,7 @@ pub(super) fn expand(tokens: &[Token], width: u32, min_length: u32) -> Vec<u32> 
                 sym - 120
             } else {
                 let (dx, dy) = SPECIAL_DISTANCES[sym as usize];
-                (width as i64 * i64::from(dy) + i64::from(dx) - 1).max(0) as u32
+                (i64::from(width) * i64::from(dy) + i64::from(dx) - 1).max(0) as u32
             };
             let distance = ((dist_sub_1 as usize).min(WINDOW - 1) + 1).min(out.len());
             let start = out.len() - distance;

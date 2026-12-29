@@ -113,7 +113,7 @@ impl Tree {
             .iter()
             .filter_map(|n| match n {
                 Node::Split { property, .. } => Some(*property as usize),
-                _ => None,
+                Node::Leaf { .. } => None,
             })
             .max()
             .unwrap_or(0)
@@ -529,7 +529,7 @@ mod tests {
             let r = if c == 0 {
                 0
             } else {
-                ((i * 7919) % 200) as i64 - 100
+                i64::from((i * 7919) % 200) - 100
             };
             s.residuals[0].push(r);
             s.residuals[1].push(r);

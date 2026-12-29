@@ -80,7 +80,7 @@ fn write_u8(w: &mut BitWriter, value: u32) {
         return;
     }
     w.bit(true);
-    let n = 31 - value.leading_zeros();
+    let n = value.ilog2();
     w.write(3, n);
     w.write(n, value - (1 << n));
 }
@@ -177,7 +177,7 @@ fn representable(p: u32, shift: u32) -> u32 {
     if p <= 1 {
         return p;
     }
-    let zeros = 31 - p.leading_zeros();
+    let zeros = p.ilog2();
     let drop = zeros - kept_bits(zeros, shift);
     (p >> drop) << drop
 }
@@ -284,6 +284,14 @@ fn write_complex(w: &mut BitWriter, dist: &[u32], alphabet: usize, shift: u32) {
 /// For each symbol, the decoder's state positions (0..4096) of its slots,
 /// in slot order — from the alias table the decoder builds.
 fn alias_slots(dist: &[u32], log_alpha_size: u32) -> Vec<Vec<u16>> {
+    /// A bucket as the decoder builds it: its alias's symbol and offset, and
+    /// the position the alias starts at.
+    struct Working {
+        symbol: u32,
+        offset: u32,
+        cutoff: u32,
+    }
+
     let log_bucket_size = LOG_SUM_PROBS - log_alpha_size;
     let bucket_size = 1u32 << log_bucket_size;
     let mut slots: Vec<Vec<u16>> = dist.iter().map(|&d| vec![0; d as usize]).collect();
@@ -296,19 +304,14 @@ fn alias_slots(dist: &[u32], log_alpha_size: u32) -> Vec<Vec<u16>> {
     }
 
     // The decoder's construction, step for step.
-    struct Working {
-        alias_symbol: u32,
-        alias_offset: u32,
-        alias_cutoff: u32,
-    }
     let alphabet = dist.iter().rposition(|&d| d > 0).map_or(0, |p| p + 1);
     let mut buckets: Vec<Working> = dist
         .iter()
         .enumerate()
         .map(|(i, &d)| Working {
-            alias_symbol: if i < alphabet { i as u32 } else { 0 },
-            alias_offset: 0,
-            alias_cutoff: d,
+            symbol: if i < alphabet { i as u32 } else { 0 },
+            offset: 0,
+            cutoff: d,
         })
         .collect();
     let mut underfull = Vec::new();
@@ -321,11 +324,11 @@ fn alias_slots(dist: &[u32], log_alpha_size: u32) -> Vec<Vec<u16>> {
         }
     }
     while let (Some(o), Some(u)) = (overfull.pop(), underfull.pop()) {
-        let by = bucket_size - buckets[u].alias_cutoff;
-        buckets[o].alias_cutoff -= by;
-        buckets[u].alias_symbol = o as u32;
-        buckets[u].alias_offset = buckets[o].alias_cutoff;
-        match buckets[o].alias_cutoff.cmp(&bucket_size) {
+        let by = bucket_size - buckets[u].cutoff;
+        buckets[o].cutoff -= by;
+        buckets[u].symbol = o as u32;
+        buckets[u].offset = buckets[o].cutoff;
+        match buckets[o].cutoff.cmp(&bucket_size) {
             std::cmp::Ordering::Less => underfull.push(o),
             std::cmp::Ordering::Equal => {}
             std::cmp::Ordering::Greater => overfull.push(o),
@@ -333,16 +336,13 @@ fn alias_slots(dist: &[u32], log_alpha_size: u32) -> Vec<Vec<u16>> {
     }
     // Walk every state position as the decoder reads it.
     for (i, b) in buckets.iter().enumerate() {
-        let full = b.alias_cutoff == bucket_size;
+        let full = b.cutoff == bucket_size;
         for pos in 0..bucket_size {
             let idx = (i as u32) << log_bucket_size | pos;
-            let (symbol, offset) = if full || pos < b.alias_cutoff {
+            let (symbol, offset) = if full || pos < b.cutoff {
                 (i, pos)
             } else {
-                (
-                    b.alias_symbol as usize,
-                    b.alias_offset + pos - b.alias_cutoff,
-                )
+                (b.symbol as usize, b.offset + pos - b.cutoff)
             };
             slots[symbol][offset as usize] = idx as u16;
         }

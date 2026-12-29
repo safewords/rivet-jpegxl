@@ -1,5 +1,5 @@
 //! Entropy coding: the codestream's one scheme for every stream of symbols
-//! (the MA tree, modular residuals, VarDCT coefficients, the ICC profile,
+//! (the MA tree, modular residuals, `VarDCT` coefficients, the ICC profile,
 //! the context maps themselves). Values in contexts; contexts mapped to
 //! clustered histograms; each value split into a token and raw bits; tokens
 //! coded with ANS or prefix codes; optionally LZ77 copies.
@@ -117,7 +117,7 @@ impl EntropyCode {
     /// streams' tokens as they are to be written (with any LZ77 copies).
     pub(crate) fn build(
         num_contexts: usize,
-        streams: Vec<Stream>,
+        streams: &[Stream],
         options: &EntropyOptions,
         allow_lz77: bool,
     ) -> (Self, Vec<Vec<Token>>) {
@@ -464,7 +464,7 @@ fn context_map_header(map: &[u8], options: &EntropyOptions) -> BitWriter {
             w.bit(false);
             w.bit(mtf);
             let (code, streams) =
-                EntropyCode::build(1, vec![Stream::new(tokens)], options, map.len() > 2);
+                EntropyCode::build(1, &[Stream::new(tokens)], options, map.len() > 2);
             code.write_all(&mut w, &streams[0]);
             candidates.push(w);
         }

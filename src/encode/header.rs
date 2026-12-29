@@ -38,6 +38,7 @@ impl SampleFormat {
     }
 
     /// Bits a sample.
+    #[must_use]
     pub fn bits(&self) -> u32 {
         match *self {
             SampleFormat::Int(b) => b,
@@ -82,6 +83,7 @@ pub struct Chromaticity {
 }
 
 impl Chromaticity {
+    #[must_use]
     pub fn from_f64(x: f64, y: f64) -> Self {
         Chromaticity {
             x: (x * 1e6).round() as i32,
@@ -89,7 +91,7 @@ impl Chromaticity {
         }
     }
 
-    fn write(&self, w: &mut BitWriter) {
+    fn write(self, w: &mut BitWriter) {
         let d = [
             Dist::Bits(19, 0),
             Dist::Bits(19, 524288),
@@ -339,6 +341,7 @@ pub struct ExtraChannel {
 }
 
 impl ExtraChannel {
+    #[must_use]
     pub fn alpha(format: SampleFormat) -> Self {
         ExtraChannel {
             kind: ExtraChannelKind::Alpha { associated: false },
@@ -492,6 +495,7 @@ pub struct ImageInfo {
 }
 
 impl ImageInfo {
+    #[must_use]
     pub fn new(width: u32, height: u32) -> Self {
         ImageInfo {
             width,

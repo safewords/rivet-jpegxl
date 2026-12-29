@@ -116,7 +116,7 @@ pub fn decode_raw(data: &[u8], o: &RawOptions) -> Result<Decoded, String> {
         let mut extra = vec![vec![0f32; w * h]; ne];
         let next = {
             let mut buffers = vec![JxlOutputBuffer::new(f32_bytes(&mut color), h, w * nc * 4)];
-            for e in extra.iter_mut() {
+            for e in &mut extra {
                 buffers.push(JxlOutputBuffer::new(f32_bytes(e), h, w * 4));
             }
             loop {

@@ -61,6 +61,10 @@ impl Xyb {
 
     /// Linear sRGB (1.0 = the intensity target) to (X, Y, B).
     #[inline]
+    #[allow(
+        clippy::manual_midpoint,
+        reason = "run for every pixel, and f64::midpoint adds range checks these small values do not need"
+    )]
     pub fn from_linear(&self, rgb: [f32; 3]) -> [f32; 3] {
         let v = rgb.map(f64::from);
         let mut lms = [0f64; 3];
@@ -95,6 +99,7 @@ impl Xyb {
 }
 
 /// The sRGB transfer curve, decoded.
+#[must_use]
 pub fn srgb_to_linear(v: f32) -> f32 {
     if v <= 0.04045 {
         v / 12.92

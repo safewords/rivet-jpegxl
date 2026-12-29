@@ -1,4 +1,4 @@
-//! VarDCT: lossy coding of the colour channels in variable-size DCT blocks.
+//! `VarDCT`: lossy coding of the colour channels in variable-size DCT blocks.
 
 pub(crate) mod coeffs;
 pub(crate) mod encode;

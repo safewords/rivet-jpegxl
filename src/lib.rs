@@ -71,6 +71,7 @@ const CONTAINER_SIGNATURE: [u8; 12] = [
 
 /// Whether `data` starts like a JPEG XL file: a bare codestream (`FF 0A`) or
 /// the ISOBMFF-style container (`JXL ` signature box).
+#[must_use]
 pub fn is_jxl(data: &[u8]) -> bool {
     data.starts_with(&CODESTREAM_SIGNATURE) || data.starts_with(&CONTAINER_SIGNATURE)
 }
@@ -94,6 +95,7 @@ pub enum Channels {
 
 impl Channels {
     /// Samples per pixel.
+    #[must_use]
     pub fn count(self) -> usize {
         match self {
             Channels::Gray => 1,
@@ -103,10 +105,12 @@ impl Channels {
         }
     }
 
+    #[must_use]
     pub fn has_alpha(self) -> bool {
         matches!(self, Channels::GrayAlpha | Channels::Rgba)
     }
 
+    #[must_use]
     pub fn is_gray(self) -> bool {
         matches!(self, Channels::Gray | Channels::GrayAlpha)
     }
@@ -155,6 +159,7 @@ pub enum Pixels {
 
 impl Pixels {
     /// Samples (not pixels).
+    #[must_use]
     pub fn len(&self) -> usize {
         match self {
             Pixels::U8(p) => p.len(),
@@ -163,6 +168,7 @@ impl Pixels {
         }
     }
 
+    #[must_use]
     pub fn is_empty(&self) -> bool {
         self.len() == 0
     }
@@ -229,6 +235,10 @@ pub struct Animation {
 
 /// A file's description, read without decoding its pixels.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(
+    clippy::struct_excessive_bools,
+    reason = "each is a separate fact about the file, in any combination"
+)]
 pub struct Info {
     /// Width as shown: the orientation's transposition (5..=8) applied.
     pub width: u32,
@@ -268,6 +278,7 @@ impl Info {
     /// The size as stored, before the orientation: width and height swapped
     /// back for a transposing orientation (5..=8). What
     /// [`DecodeOptions::apply_orientation`] `false` decodes to.
+    #[must_use]
     pub fn stored_dims(&self) -> (u32, u32) {
         if self.orientation >= 5 {
             (self.height, self.width)
@@ -324,16 +335,28 @@ impl Default for DecodeOptions {
 }
 
 /// Decodes a JPEG XL file: a still, or an animation's first frame.
+///
+/// # Errors
+///
+/// As [`Decoder::new`] and [`Decoder::decode`].
 pub fn decode(data: &[u8]) -> Result<Image> {
     Decoder::new(data)?.decode()
 }
 
 /// [`decode`] with options.
+///
+/// # Errors
+///
+/// As [`Decoder::with_options`] and [`Decoder::decode`].
 pub fn decode_with(data: &[u8], options: &DecodeOptions) -> Result<Image> {
     Decoder::with_options(data, options.clone())?.decode()
 }
 
 /// Reads a file's description without decoding its pixels.
+///
+/// # Errors
+///
+/// As [`Decoder::new`].
 pub fn probe(data: &[u8]) -> Result<Info> {
     Ok(Decoder::new(data)?.info().clone())
 }
@@ -347,10 +370,18 @@ pub struct Decoder<'a> {
 }
 
 impl<'a> Decoder<'a> {
+    /// # Errors
+    ///
+    /// As [`with_options`](Self::with_options).
     pub fn new(data: &'a [u8]) -> Result<Self> {
         Self::with_options(data, DecodeOptions::default())
     }
 
+    /// # Errors
+    ///
+    /// [`Error::NotJpegXl`] without a JPEG XL signature, [`Error::Truncated`]
+    /// or [`Error::Bitstream`] for headers that are cut short or malformed,
+    /// [`Error::LimitExceeded`] for a picture over the limits.
     pub fn with_options(data: &'a [u8], options: DecodeOptions) -> Result<Self> {
         if !is_jxl(data) {
             return Err(Error::NotJpegXl);
@@ -371,11 +402,17 @@ impl<'a> Decoder<'a> {
         })
     }
 
+    #[must_use]
     pub fn info(&self) -> &Info {
         &self.info
     }
 
     /// The still, or the animation's first frame.
+    ///
+    /// # Errors
+    ///
+    /// [`Error::Truncated`] or [`Error::Bitstream`] if the frame is cut short
+    /// or malformed, [`Error::LimitExceeded`] if it is over the limits.
     pub fn decode(&self) -> Result<Image> {
         let mut frames = self.frames();
         match frames.next() {
@@ -386,6 +423,7 @@ impl<'a> Decoder<'a> {
 
     /// Every frame, in order (one for a still). Each is decoded as it is
     /// asked for.
+    #[must_use]
     pub fn frames(&self) -> Frames<'a> {
         Frames {
             data: self.data,
@@ -434,8 +472,8 @@ impl Frames<'_> {
             None if self.first => {
                 self.first = false;
                 let mut input = self.data;
-                let (mut decoder, _) = header_from(&mut input, &self.options)?;
-                let output = Output::choose(&decoder, &self.options)?;
+                let (mut decoder, ()) = header_from(&mut input, &self.options)?;
+                let output = Output::choose(&decoder, &self.options);
                 decoder.set_pixel_format(output.format.clone())?;
                 self.input = input;
                 (decoder, output)
@@ -569,10 +607,7 @@ struct Output {
 }
 
 impl Output {
-    fn choose(
-        decoder: &JxlDecoder<states::WithImageInfo>,
-        options: &DecodeOptions,
-    ) -> Result<Self> {
+    fn choose(decoder: &JxlDecoder<states::WithImageInfo>, options: &DecodeOptions) -> Self {
         let info = decoder.basic_info();
         let gray = decoder.current_pixel_format().color_type.is_grayscale() && !options.gray_to_rgb;
         let alpha = info
@@ -610,13 +645,13 @@ impl Output {
             .output_color_profile()
             .try_as_icc()
             .map(Cow::into_owned);
-        Ok(Self {
+        Self {
             channels,
             sample,
             bits_per_sample: bits,
             format,
             icc,
-        })
+        }
     }
 }
 
@@ -806,7 +841,7 @@ mod tests {
     #[test]
     fn the_exif_box_offset_is_dropped() {
         assert_eq!(strip_exif_offset(&[0, 0, 0, 2, 9, 9, b'I', b'I']), b"II");
-        assert!(strip_exif_offset(&[0, 0, 0, 9]).is_empty());
-        assert!(strip_exif_offset(&[0]).is_empty());
+        assert_eq!(strip_exif_offset(&[0, 0, 0, 9]), [] as [u8; 0]);
+        assert_eq!(strip_exif_offset(&[0]), [] as [u8; 0]);
     }
 }

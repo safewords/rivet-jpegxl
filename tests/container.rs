@@ -94,5 +94,5 @@ fn brotli_wrapped_boxes() {
     .unwrap();
     let info = jpegxl::probe(&file).unwrap();
     assert_eq!(info.exif.as_deref(), Some(&tiff()[..]));
-    assert!(jpegxl::decode(&file).unwrap().pixels == Pixels::U8(pixels));
+    assert_eq!(jpegxl::decode(&file).unwrap().pixels, Pixels::U8(pixels));
 }

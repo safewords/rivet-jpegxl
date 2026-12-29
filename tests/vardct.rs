@@ -1,4 +1,4 @@
-//! VarDCT, read back by jxl-rs and scored against the source.
+//! `VarDCT`, read back by jxl-rs and scored against the source.
 
 #![allow(clippy::needless_range_loop)]
 
