@@ -313,21 +313,21 @@ fn icc_profiles() {
         // The header alone is enough to read the profile back.
         let mut decoder =
             jpegxl::jxl::api::JxlDecoder::<jpegxl::jxl::api::states::Initialized>::new(
-                Default::default(),
+                jpegxl::jxl::api::JxlDecoderOptions::default(),
             );
         let decoder = loop {
             match decoder.process(&mut input, None) {
                 Ok(jpegxl::jxl::api::ProcessingResult::Complete { result }) => break result,
                 Ok(jpegxl::jxl::api::ProcessingResult::NeedsMoreInput { fallback, .. }) => {
-                    decoder = fallback
+                    decoder = fallback;
                 }
                 Err(e) => panic!("profile {k}: {e}"),
             }
         };
-        match decoder.embedded_color_profile() {
-            jpegxl::jxl::api::JxlColorProfile::Icc(got) => assert_eq!(got, &p, "profile {k}"),
-            _ => panic!("profile {k}: not an ICC profile"),
-        }
+        let jpegxl::jxl::api::JxlColorProfile::Icc(got) = decoder.embedded_color_profile() else {
+            panic!("profile {k}: not an ICC profile");
+        };
+        assert_eq!(got, &p, "profile {k}");
     }
 }
 

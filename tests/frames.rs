@@ -120,9 +120,7 @@ fn crops_and_every_blend_mode() {
                     let bg_a = f(base_alpha[i]);
                     for c in 0..3 {
                         let bg = f(base[c][i]);
-                        let expect = if !inside {
-                            bg
-                        } else {
+                        let expect = if inside {
                             let j = cy as usize * cw + cx as usize;
                             let fg = f(top[c][j]);
                             let fa = f(top_alpha[j]);
@@ -140,6 +138,8 @@ fn crops_and_every_blend_mode() {
                                     }
                                 }
                             }
+                        } else {
+                            bg
                         };
                         let got = out.color[i * 3 + c];
                         assert!(
@@ -420,7 +420,7 @@ fn timecodes_and_save_before_colour_transform() {
             options: FrameOptions {
                 duration: 1,
                 timecode: 0x0102_0300 + k,
-                save_as_reference: if k < 2 { 1 } else { 0 },
+                save_as_reference: u32::from(k < 2),
                 save_before_ct: if k == 0 { Some(true) } else { None },
                 ..Default::default()
             },

@@ -207,7 +207,7 @@ pub struct Restoration {
     pub epf_sharp_lut: Option<[f32; 8]>,
     /// Channel scales, then the pass-1 and pass-2 zero flushes.
     pub epf_weights: Option<([f32; 3], f32, f32)>,
-    /// Quant multiplier (VarDCT), pass-0 and pass-2 sigma scales, border SAD
+    /// Quant multiplier (`VarDCT`), pass-0 and pass-2 sigma scales, border SAD
     /// multiplier.
     pub epf_sigma: Option<(f32, f32, f32, f32)>,
     /// The sigma a modular frame filters with.
@@ -652,11 +652,7 @@ pub(crate) fn write_permutation(w: &mut BitWriter, permutation: &[usize]) {
         tokens.push(Token::new(permutation_context(prev), c));
         prev = c;
     }
-    let (code, streams) = EntropyCode::build(
-        8,
-        vec![Stream::new(tokens)],
-        &EntropyOptions::default(),
-        true,
-    );
+    let (code, streams) =
+        EntropyCode::build(8, &[Stream::new(tokens)], &EntropyOptions::default(), true);
     code.write_all(w, &streams[0]);
 }

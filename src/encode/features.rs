@@ -1,4 +1,4 @@
-//! The frame features sent in LfGlobal: patches (copies from a saved
+//! The frame features sent in `LfGlobal`: patches (copies from a saved
 //! frame), splines, and noise.
 
 use super::bits::BitWriter;
@@ -88,7 +88,7 @@ pub struct Splines {
     pub splines: Vec<QuantizedSpline>,
 }
 
-/// A frame's LfGlobal features.
+/// A frame's `LfGlobal` features.
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Features {
     pub patches: Vec<Patch>,
@@ -114,7 +114,7 @@ impl Features {
         })
     }
 
-    /// The features, in LfGlobal's order: patches, splines, noise.
+    /// The features, in `LfGlobal`'s order: patches, splines, noise.
     pub(crate) fn write(&self, w: &mut BitWriter, extra_channels: usize) -> Result<()> {
         if !self.patches.is_empty() {
             write_patches(w, &self.patches, extra_channels)?;
@@ -187,7 +187,7 @@ fn write_patches(w: &mut BitWriter, patches: &[Patch], extra_channels: usize) ->
             }
         }
     }
-    let (code, s) = EntropyCode::build(10, vec![Stream::new(t)], &EntropyOptions::default(), true);
+    let (code, s) = EntropyCode::build(10, &[Stream::new(t)], &EntropyOptions::default(), true);
     code.write_all(w, &s[0]);
     Ok(())
 }
@@ -242,7 +242,7 @@ fn write_splines(w: &mut BitWriter, s: &Splines) -> Result<()> {
             }
         }
     }
-    let (code, st) = EntropyCode::build(6, vec![Stream::new(t)], &EntropyOptions::default(), true);
+    let (code, st) = EntropyCode::build(6, &[Stream::new(t)], &EntropyOptions::default(), true);
     code.write_all(w, &st[0]);
     Ok(())
 }

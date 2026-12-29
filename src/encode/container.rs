@@ -21,6 +21,7 @@ pub struct MetadataBox {
 
 impl MetadataBox {
     /// An Exif box from TIFF-headed Exif data.
+    #[must_use]
     pub fn exif(tiff: Vec<u8>) -> Self {
         let mut data = vec![0, 0, 0, 0];
         data.extend(tiff);
@@ -32,6 +33,7 @@ impl MetadataBox {
         }
     }
 
+    #[must_use]
     pub fn xmp(xml: Vec<u8>) -> Self {
         MetadataBox {
             kind: *b"xml ",
@@ -63,6 +65,10 @@ const SIGNATURE: [u8; 12] = [
     0, 0, 0, 0x0c, b'J', b'X', b'L', b' ', 0x0d, 0x0a, 0x87, 0x0a,
 ];
 
+#[allow(
+    clippy::trivially_copy_pass_by_ref,
+    reason = "a box type is written as a byte string, which is a reference"
+)]
 fn push_box(
     out: &mut Vec<u8>,
     kind: &[u8; 4],
@@ -88,6 +94,7 @@ fn push_box(
 }
 
 /// A Brotli stream holding `data` in stored meta-blocks.
+#[must_use]
 pub fn brotli_stored(data: &[u8]) -> Vec<u8> {
     let mut w = crate::encode::bits::BitWriter::new();
     w.bit(false); // WBITS 16
@@ -108,7 +115,17 @@ pub fn brotli_stored(data: &[u8]) -> Vec<u8> {
 }
 
 /// `codestream` in a container.
+///
+/// # Errors
+///
+/// [`Error::InvalidInput`] for a metadata box of a type the container itself
+/// uses (`jxl` and any letter, `brob`, `ftyp`).
 pub fn wrap(codestream: &[u8], c: &Container) -> Result<Vec<u8>> {
+    enum Item<'a> {
+        Meta(&'a MetadataBox),
+        Code,
+    }
+
     let mut out = SIGNATURE.to_vec();
     let version = u32::from(c.jxlp_out_of_order);
     let mut ftyp = b"jxl ".to_vec();
@@ -120,10 +137,6 @@ pub fn wrap(codestream: &[u8], c: &Container) -> Result<Vec<u8>> {
     }
 
     // The boxes in order, the last possibly open.
-    enum Item<'a> {
-        Meta(&'a MetadataBox),
-        Code,
-    }
     let mut items: Vec<Item> = c
         .boxes
         .iter()

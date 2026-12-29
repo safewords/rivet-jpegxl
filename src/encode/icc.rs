@@ -98,110 +98,107 @@ pub(crate) fn compress(profile: &[u8]) -> Vec<u8> {
 
     if size > HEADER_SIZE {
         let mut pos = HEADER_SIZE;
-        match tag_table(profile) {
-            Some(tags) => {
-                varint(&mut commands, tags.len() as u64 + 1);
-                pos += 4 + 12 * tags.len();
-                // The decoder's first default start leaves out the tag count.
-                let mut prev_start = (HEADER_SIZE + 12 * tags.len()) as u32;
-                let mut prev_size = 0u32;
-                let mut i = 0;
-                while i < tags.len() {
-                    let (sig, start, tsize) = tags[i];
-                    // Three tags in one: r/g/b TRC sharing data, or r/g/b XYZ
-                    // in a row.
-                    let triple = |a: &[u8; 4], b: &[u8; 4], c: &[u8; 4], step: u32| {
-                        i + 2 < tags.len()
-                            && &sig == a
-                            && &tags[i + 1].0 == b
-                            && &tags[i + 2].0 == c
-                            && tags[i + 1].2 == tsize
-                            && tags[i + 2].2 == tsize
-                            && tags[i + 1].1 == start.wrapping_add(step)
-                            && tags[i + 2].1 == start.wrapping_add(2 * step)
-                    };
-                    let (code, count) = if triple(b"rTRC", b"gTRC", b"bTRC", 0) {
-                        (2u8, 3)
-                    } else if triple(b"rXYZ", b"gXYZ", b"bXYZ", tsize) {
-                        (3, 3)
-                    } else if let Some(k) = COMMON_TAGS.iter().skip(2).position(|t| **t == sig) {
-                        // A single tag (the triple codes 2 and 3 excepted).
-                        (k as u8 + 4, 1)
-                    } else {
-                        (1, 1)
-                    };
-                    let mut command = code;
-                    let default_start = prev_start.wrapping_add(prev_size);
-                    if start != default_start {
-                        command |= 64;
-                    }
-                    let default_size = match &sig {
-                        b"rXYZ" | b"gXYZ" | b"bXYZ" | b"kXYZ" | b"wtpt" | b"bkpt" | b"lumi" => 20,
-                        _ => prev_size,
-                    };
-                    if tsize != default_size {
-                        command |= 128;
-                    }
-                    commands.push(command);
-                    if code == 1 {
-                        data.extend_from_slice(&sig);
-                    }
-                    if command & 64 != 0 {
-                        varint(&mut commands, u64::from(start));
-                    }
-                    if command & 128 != 0 {
-                        varint(&mut commands, u64::from(tsize));
-                    }
-                    prev_start = start;
-                    prev_size = tsize;
-                    i += count;
-                }
-                // The end of the tag list.
-                commands.push(0);
-                // The tag data.
-                let mut starts: Vec<(usize, usize)> = tags
-                    .iter()
-                    .map(|&(_, s, l)| (s as usize, l as usize))
-                    .collect();
-                starts.sort_unstable();
-                starts.dedup();
-                let mut copy_from = pos;
-                let flush = |commands: &mut Vec<u8>, data: &mut Vec<u8>, from: usize, to: usize| {
-                    if to > from {
-                        commands.push(1);
-                        varint(commands, (to - from) as u64);
-                        data.extend_from_slice(&profile[from..to]);
-                    }
+        if let Some(tags) = tag_table(profile) {
+            varint(&mut commands, tags.len() as u64 + 1);
+            pos += 4 + 12 * tags.len();
+            // The decoder's first default start leaves out the tag count.
+            let mut prev_start = (HEADER_SIZE + 12 * tags.len()) as u32;
+            let mut prev_size = 0u32;
+            let mut i = 0;
+            while i < tags.len() {
+                let (sig, start, tsize) = tags[i];
+                // Three tags in one: r/g/b TRC sharing data, or r/g/b XYZ
+                // in a row.
+                let triple = |a: &[u8; 4], b: &[u8; 4], c: &[u8; 4], step: u32| {
+                    i + 2 < tags.len()
+                        && &sig == a
+                        && &tags[i + 1].0 == b
+                        && &tags[i + 2].0 == c
+                        && tags[i + 1].2 == tsize
+                        && tags[i + 2].2 == tsize
+                        && tags[i + 1].1 == start.wrapping_add(step)
+                        && tags[i + 2].1 == start.wrapping_add(2 * step)
                 };
-                for (s, l) in starts {
-                    if s < pos || s + 8 > size {
-                        continue;
-                    }
-                    let sig = &profile[s..s + 4];
-                    let zeros = profile[s + 4..s + 8] == [0, 0, 0, 0];
-                    if sig == b"XYZ " && zeros && l >= 20 && s + 20 <= size {
-                        flush(&mut commands, &mut data, copy_from, s);
-                        commands.push(10);
-                        data.extend_from_slice(&profile[s + 8..s + 20]);
-                        pos = s + 20;
-                        copy_from = pos;
-                    } else if let Some(k) = COMMON_DATA.iter().position(|t| t[..] == *sig)
-                        && zeros
-                    {
-                        flush(&mut commands, &mut data, copy_from, s);
-                        commands.push(16 + k as u8);
-                        pos = s + 8;
-                        copy_from = pos;
-                    }
+                let (code, count) = if triple(b"rTRC", b"gTRC", b"bTRC", 0) {
+                    (2u8, 3)
+                } else if triple(b"rXYZ", b"gXYZ", b"bXYZ", tsize) {
+                    (3, 3)
+                } else if let Some(k) = COMMON_TAGS.iter().skip(2).position(|t| **t == sig) {
+                    // A single tag (the triple codes 2 and 3 excepted).
+                    (k as u8 + 4, 1)
+                } else {
+                    (1, 1)
+                };
+                let mut command = code;
+                let default_start = prev_start.wrapping_add(prev_size);
+                if start != default_start {
+                    command |= 64;
                 }
-                flush(&mut commands, &mut data, copy_from, size);
+                let default_size = match &sig {
+                    b"rXYZ" | b"gXYZ" | b"bXYZ" | b"kXYZ" | b"wtpt" | b"bkpt" | b"lumi" => 20,
+                    _ => prev_size,
+                };
+                if tsize != default_size {
+                    command |= 128;
+                }
+                commands.push(command);
+                if code == 1 {
+                    data.extend_from_slice(&sig);
+                }
+                if command & 64 != 0 {
+                    varint(&mut commands, u64::from(start));
+                }
+                if command & 128 != 0 {
+                    varint(&mut commands, u64::from(tsize));
+                }
+                prev_start = start;
+                prev_size = tsize;
+                i += count;
             }
-            None => {
-                varint(&mut commands, 0);
-                commands.push(1);
-                varint(&mut commands, (size - HEADER_SIZE) as u64);
-                data.extend_from_slice(&profile[HEADER_SIZE..]);
+            // The end of the tag list.
+            commands.push(0);
+            // The tag data.
+            let mut starts: Vec<(usize, usize)> = tags
+                .iter()
+                .map(|&(_, s, l)| (s as usize, l as usize))
+                .collect();
+            starts.sort_unstable();
+            starts.dedup();
+            let mut copy_from = pos;
+            let flush = |commands: &mut Vec<u8>, data: &mut Vec<u8>, from: usize, to: usize| {
+                if to > from {
+                    commands.push(1);
+                    varint(commands, (to - from) as u64);
+                    data.extend_from_slice(&profile[from..to]);
+                }
+            };
+            for (s, l) in starts {
+                if s < pos || s + 8 > size {
+                    continue;
+                }
+                let sig = &profile[s..s + 4];
+                let zeros = profile[s + 4..s + 8] == [0, 0, 0, 0];
+                if sig == b"XYZ " && zeros && l >= 20 && s + 20 <= size {
+                    flush(&mut commands, &mut data, copy_from, s);
+                    commands.push(10);
+                    data.extend_from_slice(&profile[s + 8..s + 20]);
+                    pos = s + 20;
+                    copy_from = pos;
+                } else if let Some(k) = COMMON_DATA.iter().position(|t| t[..] == *sig)
+                    && zeros
+                {
+                    flush(&mut commands, &mut data, copy_from, s);
+                    commands.push(16 + k as u8);
+                    pos = s + 8;
+                    copy_from = pos;
+                }
             }
+            flush(&mut commands, &mut data, copy_from, size);
+        } else {
+            varint(&mut commands, 0);
+            commands.push(1);
+            varint(&mut commands, (size - HEADER_SIZE) as u64);
+            data.extend_from_slice(&profile[HEADER_SIZE..]);
         }
     }
 
@@ -261,7 +258,7 @@ pub(crate) fn write(w: &mut BitWriter, profile: &[u8]) -> Result<()> {
         .collect();
     let (code, streams) = EntropyCode::build(
         CONTEXTS,
-        vec![Stream::new(tokens)],
+        &[Stream::new(tokens)],
         &EntropyOptions::default(),
         true,
     );

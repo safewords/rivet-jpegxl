@@ -129,19 +129,26 @@ impl Default for BlockContextMap {
 }
 
 impl BlockContextMap {
+    #[must_use]
     pub fn num_lf_contexts(&self) -> usize {
         self.lf_thresholds.iter().map(|t| t.len() + 1).product()
     }
 
+    /// # Panics
+    ///
+    /// If `context_map` is empty.
+    #[must_use]
     pub fn num_contexts(&self) -> usize {
         usize::from(*self.context_map.iter().max().unwrap()) + 1
     }
 
+    #[must_use]
     pub fn num_ac_contexts(&self) -> usize {
         self.num_contexts() * (NON_ZERO_BUCKETS + ZERO_DENSITY_CONTEXT_COUNT)
     }
 
     /// A block's context.
+    #[must_use]
     pub fn block_context(&self, lf_idx: usize, qf: u32, shape: usize, c: usize) -> usize {
         let qf_idx = self.qf_thresholds.iter().filter(|&&t| qf > t).count();
         let mut idx = if c < 2 { c ^ 1 } else { 2 };
@@ -152,6 +159,7 @@ impl BlockContextMap {
     }
 
     /// The LF bucket of a block from its quantised LF (X, Y, B).
+    #[must_use]
     pub fn lf_index(&self, q: [i32; 3]) -> usize {
         let bucket = |c: usize| self.lf_thresholds[c].iter().filter(|&&t| q[c] > t).count();
         let mut b = bucket(0);
@@ -162,6 +170,7 @@ impl BlockContextMap {
         b
     }
 
+    #[must_use]
     pub fn nonzero_context(&self, nonzeros: usize, block_context: usize) -> usize {
         let ctx = if nonzeros < 8 {
             nonzeros
@@ -173,6 +182,7 @@ impl BlockContextMap {
         ctx * self.num_contexts() + block_context
     }
 
+    #[must_use]
     pub fn zero_density_offset(&self, block_context: usize) -> usize {
         self.num_contexts() * NON_ZERO_BUCKETS + ZERO_DENSITY_CONTEXT_COUNT * block_context
     }

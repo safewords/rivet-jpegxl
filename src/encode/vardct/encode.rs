@@ -1,4 +1,4 @@
-//! A VarDCT frame: the colour channels transformed in variable-size blocks,
+//! A `VarDCT` frame: the colour channels transformed in variable-size blocks,
 //! the LF (block means) modular coded per LF group, the HF coefficients
 //! quantised and entropy coded per group and pass.
 
@@ -51,7 +51,7 @@ impl Default for ColorCorrelation {
     }
 }
 
-/// VarDCT options.
+/// `VarDCT` options.
 #[derive(Clone, Debug, PartialEq)]
 pub struct VarDctOptions {
     /// Lower is better; 1.0 is about visually lossless.
@@ -110,7 +110,7 @@ impl Default for VarDctOptions {
     }
 }
 
-/// A VarDCT frame's samples: the three colour channels as floats (X, Y, B
+/// A `VarDCT` frame's samples: the three colour channels as floats (X, Y, B
 /// for an XYB image; else the image's channels — Cb, Y, Cr for YCbCr),
 /// each at its coded size; the extra channels as integers.
 #[derive(Clone, Debug, PartialEq, Default)]
@@ -439,7 +439,7 @@ pub(crate) fn code_vardct(
     let biases = opsin.quant_biases;
 
     // Per-block activity, for adaptive quantisation.
-    for b in blocks.iter_mut() {
+    for b in &mut blocks {
         b.quant = base_quant;
         if o.adaptive_quantization {
             let (cx, cy) = b.t.covered();
@@ -750,7 +750,7 @@ pub(crate) fn code_vardct(
         let streams: Vec<Stream> = pass_tokens.into_iter().map(Stream::new).collect();
         let (code, toks) = EntropyCode::build(
             o.num_histograms as usize * num_ac,
-            streams,
+            &streams,
             &o.entropy,
             true,
         );
@@ -1043,7 +1043,7 @@ pub(crate) fn code_vardct(
                     permutation_tokens(&perm, cx * cy, &mut t);
                 }
             }
-            let (code, st) = EntropyCode::build(8, vec![Stream::new(t)], &o.entropy, true);
+            let (code, st) = EntropyCode::build(8, &[Stream::new(t)], &o.entropy, true);
             code.write_all(&mut hfg, &st[0]);
         }
         hf_codes[p].write_header(&mut hfg);

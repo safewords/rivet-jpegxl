@@ -1,4 +1,4 @@
-//! The VarDCT transforms: what each of the 27 block transforms does to a
+//! The `VarDCT` transforms: what each of the 27 block transforms does to a
 //! block's coefficients and LF, and its inverse, the encoder's forward
 //! transform.
 //!
@@ -80,6 +80,7 @@ impl TransformType {
     ];
 
     /// Blocks covered (across, down).
+    #[must_use]
     pub fn covered(self) -> (usize, usize) {
         const X: [usize; 27] = [
             1, 1, 1, 1, 2, 4, 1, 2, 1, 4, 2, 4, 1, 1, 1, 1, 1, 1, 8, 4, 8, 16, 8, 16, 32, 16, 32,
@@ -91,6 +92,7 @@ impl TransformType {
     }
 
     /// The coefficient order (and context) shape.
+    #[must_use]
     pub fn shape(self) -> usize {
         const S: [usize; 27] = [
             0, 1, 1, 1, 2, 3, 4, 4, 5, 5, 6, 6, 1, 1, 1, 1, 1, 1, 7, 8, 8, 9, 10, 10, 11, 12, 12,
@@ -99,8 +101,13 @@ impl TransformType {
     }
 
     /// The dequantisation table it uses.
+    #[must_use]
     pub fn quant_table(self) -> usize {
-        use TransformType::*;
+        use TransformType::{
+            Afv0, Afv1, Afv2, Afv3, Dct2, Dct4, Dct4x8, Dct8, Dct8x4, Dct8x16, Dct8x32, Dct16,
+            Dct16x8, Dct16x32, Dct32, Dct32x8, Dct32x16, Dct32x64, Dct64, Dct64x32, Dct64x128,
+            Dct128, Dct128x64, Dct128x256, Dct256, Dct256x128, Identity,
+        };
         match self {
             Dct8 => 0,
             Identity => 1,
@@ -123,7 +130,7 @@ impl TransformType {
     }
 
     fn is_plain_dct(self) -> bool {
-        use TransformType::*;
+        use TransformType::{Afv0, Afv1, Afv2, Afv3, Dct2, Dct4, Dct4x8, Dct8x4, Identity};
         !matches!(
             self,
             Identity | Dct2 | Dct4 | Dct4x8 | Dct8x4 | Afv0 | Afv1 | Afv2 | Afv3
@@ -345,7 +352,7 @@ pub fn forward(t: TransformType, pixels: &[f32]) -> (Vec<f32>, Vec<f32>) {
 /// The small transforms, as the decoder applies them (coefficient 0 holds
 /// the LF).
 fn small_inverse(t: TransformType, c: &[f64]) -> Vec<f64> {
-    use TransformType::*;
+    use TransformType::{Afv0, Afv1, Afv2, Afv3, Dct2, Dct4, Dct4x8, Dct8x4, Identity};
     let mut out = vec![0.0; 64];
     match t {
         Identity => {

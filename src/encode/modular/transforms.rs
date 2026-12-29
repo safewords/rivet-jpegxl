@@ -18,7 +18,7 @@ const CHANNEL_INDEX: [Dist; 4] = [
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rct {
     pub begin_channel: u32,
-    /// `operation + 7 * permutation`, 0..42; 6 is YCoCg in RGB order.
+    /// `operation + 7 * permutation`, 0..42; 6 is `YCoCg` in RGB order.
     pub rct_type: u32,
 }
 
@@ -128,7 +128,7 @@ impl Transform {
         wp: WeightedParams,
     ) -> Result<(), String> {
         match self {
-            Transform::Rct(r) => apply_rct(channels, r),
+            Transform::Rct(r) => apply_rct(channels, *r),
             Transform::Palette(p) => apply_palette(channels, p, bits_per_sample, wp),
             Transform::Squeeze(steps) => {
                 let steps = if steps.is_empty() {
@@ -178,7 +178,7 @@ const PERMUTATIONS: [[usize; 3]; 6] = [
     [2, 1, 0],
 ];
 
-fn apply_rct(channels: &mut [Channel], r: &Rct) -> Result<(), String> {
+fn apply_rct(channels: &mut [Channel], r: Rct) -> Result<(), String> {
     let begin = r.begin_channel as usize;
     check_equal(channels, begin, 3)?;
     if r.rct_type >= 42 {
@@ -234,6 +234,7 @@ pub(crate) fn forward_rct(op: u32, o: [i32; 3]) -> [i32; 3] {
 
 /// The squeeze steps the decoder uses when the transform lists none.
 pub(crate) fn default_squeeze(channels: &[Channel]) -> Vec<SqueezeStep> {
+    const MAX_FIRST_PREVIEW_SIZE: usize = 8;
     let meta = channels.iter().take_while(|c| c.shift.is_none()).count();
     let (mut w, mut h) = (channels[meta].width, channels[meta].height);
     let nc = channels.len() - meta;
@@ -255,7 +256,6 @@ pub(crate) fn default_squeeze(channels: &[Channel]) -> Vec<SqueezeStep> {
             });
         }
     }
-    const MAX_FIRST_PREVIEW_SIZE: usize = 8;
     let s = SqueezeStep {
         horizontal: false,
         in_place: true,
@@ -533,7 +533,7 @@ fn apply_palette(
 
     // Colours: an exact match among the explicit colours, else the
     // implicit cube.
-    let mut lookup: std::collections::HashMap<Vec<i32>, i32> = Default::default();
+    let mut lookup: std::collections::HashMap<Vec<i32>, i32> = std::collections::HashMap::new();
     for (i, e) in p.entries.iter().enumerate().skip(nd) {
         lookup.entry(e.clone()).or_insert(i as i32);
     }

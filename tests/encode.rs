@@ -132,7 +132,7 @@ fn extremes() {
 fn smooth_pictures_compress() {
     let (w, h) = (256u32, 256u32);
     let pixels: Vec<u8> = (0..h)
-        .flat_map(|y| (0..w).flat_map(move |x| [x as u8, y as u8, ((x + y) / 2) as u8]))
+        .flat_map(|y| (0..w).flat_map(move |x| [x as u8, y as u8, u32::midpoint(x, y) as u8]))
         .collect();
     let jxl = encode_lossless(w, h, Channels::Rgb, Samples::U8(&pixels)).unwrap();
     // Prefix codes spend at least a bit on each sample whose context sees

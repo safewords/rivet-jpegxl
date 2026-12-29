@@ -21,6 +21,7 @@ pub struct Bands {
 }
 
 impl Bands {
+    #[must_use]
     pub fn from_array<const N: usize>(values: &[[f32; N]; 3]) -> Self {
         Bands {
             params: [values[0].to_vec(), values[1].to_vec(), values[2].to_vec()],

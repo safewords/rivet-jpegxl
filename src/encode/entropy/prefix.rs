@@ -79,7 +79,7 @@ impl PrefixCode {
         if alphabet == 1 {
             return;
         }
-        let symbol_bits = usize::BITS - (alphabet - 1).leading_zeros();
+        let symbol_bits = (alphabet - 1).bit_width();
         if let Some(symbol) = self.single {
             w.write(2, 1);
             w.write(2, 0);
@@ -275,7 +275,7 @@ mod tests {
         // Fibonacci counts make the deepest unlimited Huffman tree.
         let mut counts = vec![0u64; 40];
         let (mut a, mut b) = (1u64, 1u64);
-        for c in counts.iter_mut() {
+        for c in &mut counts {
             *c = a;
             (a, b) = (b, a + b);
         }

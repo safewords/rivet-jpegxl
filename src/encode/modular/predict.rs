@@ -43,6 +43,11 @@ impl Predictor {
     /// The prediction from a neighbourhood (`wp`: the weighted predictor's,
     /// used only by `Weighted`).
     #[inline(always)]
+    #[must_use]
+    #[allow(
+        clippy::manual_midpoint,
+        reason = "sums of i32 samples cannot overflow an i64, and i64::midpoint does more work to allow for it"
+    )]
     pub fn predict(self, n: &Neighbours, wp: i64) -> i64 {
         let (left, top, topleft, topright) = (
             i64::from(n.left),

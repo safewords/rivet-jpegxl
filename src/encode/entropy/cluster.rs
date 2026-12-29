@@ -35,6 +35,7 @@ fn merged(a: &[u64], b: &[u64]) -> Vec<u64> {
 /// `max_clusters` clusters, numbered in order of first use. Empty contexts
 /// join cluster 0.
 pub(super) fn cluster(histograms: &[Vec<u64>], max_clusters: usize) -> Vec<u8> {
+    const PAIRWISE_LIMIT: usize = 64;
     let max_clusters = max_clusters.clamp(1, MAX_CLUSTERS);
     let used: Vec<usize> = (0..histograms.len())
         .filter(|&c| histograms[c].iter().any(|&n| n > 0))
@@ -48,7 +49,8 @@ pub(super) fn cluster(histograms: &[Vec<u64>], max_clusters: usize) -> Vec<u8> {
     // farthest-first set of centres.
     let mut clusters: Vec<(Vec<u64>, Vec<usize>)> = Vec::new();
     {
-        let mut by_content: std::collections::HashMap<&[u64], usize> = Default::default();
+        let mut by_content: std::collections::HashMap<&[u64], usize> =
+            std::collections::HashMap::new();
         for &c in &used {
             let h = trim(&histograms[c]);
             if let Some(&k) = by_content.get(h) {
@@ -61,7 +63,6 @@ pub(super) fn cluster(histograms: &[Vec<u64>], max_clusters: usize) -> Vec<u8> {
             }
         }
     }
-    const PAIRWISE_LIMIT: usize = 64;
     if clusters.len() > PAIRWISE_LIMIT {
         clusters = farthest_first(clusters, PAIRWISE_LIMIT);
     }
