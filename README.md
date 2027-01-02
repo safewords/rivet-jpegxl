@@ -125,6 +125,20 @@ test encodes, decodes with jxl-rs and compares — sample for sample where the
 coding is lossless, by PSNR where it is lossy. Its VarDCT transforms are
 checked, forwards and back, against jxl-rs's own inverse transforms.
 
+## Committing
+
+Formatting, clippy (with its pedantic lints) and the tests are checked before
+a commit, so that what is pushed has passed them. Turn the hook on once in
+each clone:
+
+```sh
+git config core.hooksPath .githooks
+```
+
+It runs the commands in [`.githooks/checks`](.githooks/checks) when a commit
+stages something they could judge, and refuses the commit at the first that
+fails.
+
 ## Licence
 
 This crate, the encoder included: the Open Encoding Attribution License 1.0
